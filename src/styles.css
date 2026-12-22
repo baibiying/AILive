@@ -851,3 +851,127 @@ button.song-pick.current {
   border-top: 1px solid var(--line);
   margin-top: auto;
 }
+
+.stage-page-live {
+  padding: 0;
+  background: #000;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.stage-console-portrait {
+  width: min(100%, 340px);
+  margin: 0.4rem auto 0;
+}
+
+.stage-console-portrait .stage-live {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+}
+
+.stage-page-live .stage-header,
+.stage-page-live .live-notice {
+  width: min(100vw, calc(100vh * 9 / 16));
+  margin: 0.6rem auto 0;
+}
+
+.stage-page-live .stage-arm {
+  position: fixed;
+  top: 0.55rem;
+  left: 50%;
+  z-index: 30;
+  width: auto;
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+.stage-live {
+  width: min(100vw, calc(100vh * 9 / 16));
+  height: min(100vh, calc(100vw * 16 / 9));
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(80, 160, 255, 0.22), transparent 36%),
+    linear-gradient(180deg, #10182a 0%, #0a1020 55%, #120c18 100%);
+}
+
+.stage-page .stage-live,
+.stage-page-clean .stage-live {
+  min-height: 0;
+  flex: none;
+}
+
+.stage-live::before {
+  display: none;
+}
+
+.stage-live .live2d-host {
+  position: absolute;
+  left: 50%;
+  top: 7%;
+  bottom: auto;
+  transform: translateX(-50%);
+  height: 96%;
+  width: auto;
+  max-width: 108%;
+}
+
+.stage-live .stage-badge {
+  top: 0.7rem;
+  left: auto;
+  right: 0.7rem;
+  z-index: 5;
+}
+
+.dy-lyrics {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 34%;
+  z-index: 4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.dy-lyric-current {
+  color: #ffe3f2;
+  font-size: clamp(1.35rem, 5.6vw, 2rem);
+  font-weight: 750;
+  line-height: 1.22;
+  text-shadow:
+    0 0 12px rgba(255, 92, 176, 0.98),
+    0 0 2px rgba(255, 180, 220, 0.9),
+    0 2px 8px rgba(0, 0, 0, 0.72);
+}
+
+.dy-lyric-next {
+  margin-top: 0.18rem;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: clamp(0.88rem, 3.4vw, 1.12rem);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.78);
+}
+
+.dy-song {
+  margin-top: 0.28rem;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.8rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+.dy-audio {
+  position: absolute;
+  left: 50%;
+  top: 3.4rem;
+  transform: translateX(-50%);
+  z-index: 6;
+  font-size: 0.78rem;
+  padding: 0.28rem 0.7rem;
+}

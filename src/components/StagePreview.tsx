@@ -26,6 +26,7 @@ export function StagePreview({
   lastSpokenAt,
   audioEnabled = false,
   showAudioButton = true,
+  variant = 'console',
 }: {
   personaName: string
   appearanceId: string
@@ -39,6 +40,7 @@ export function StagePreview({
   lastSpokenAt?: number | null
   audioEnabled?: boolean
   showAudioButton?: boolean
+  variant?: 'console' | 'live'
 }) {
   const look =
     APPEARANCE_OPTIONS.find((a) => a.id === appearanceId)?.label ?? appearanceId
@@ -57,6 +59,52 @@ export function StagePreview({
     lastSpokenAt: lastSpokenAt ?? null,
     voiceId,
   })
+
+  if (variant === 'live') {
+    const showLyric = Boolean(lyric && lyric.current !== '前奏' && lyric.current !== '间奏')
+    return (
+      <div className={`stage stage-live${singing ? ' singing' : ''}`} data-look={appearanceId}>
+        <div className="stage-badge">人工智能生成</div>
+        <Live2DHost
+          mouthOpen={audioEnabled ? mouthOpen : speaking ? 0.45 : 0}
+          singing={singing}
+          portrait
+        />
+        {singing && (
+          <div className="dy-lyrics">
+            {showLyric && lyric ? (
+              <>
+                <div className="dy-lyric-current">{lyric.current}</div>
+                {lyric.next && lyric.next !== '间奏' && (
+                  <div className="dy-lyric-next">{lyric.next}</div>
+                )}
+              </>
+            ) : (
+              <div className="dy-lyric-next">{lyric?.current === '间奏' ? '间奏' : '前奏'}</div>
+            )}
+            <div className="dy-song">《{songTitle}》</div>
+          </div>
+        )}
+        {phase === 'interstitial' && lastSpoken && (
+          <div className="dy-lyrics">
+            <div className="dy-lyric-current">{lastSpoken}</div>
+          </div>
+        )}
+        {showAudioButton && singing && (
+          <button
+            type="button"
+            className="btn primary dy-audio"
+            onClick={() => {
+              stopPregenVocal()
+              if (catalogId) void startPregenVocal(catalogId, voiceId)
+            }}
+          >
+            听不到？点此开启声音
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div

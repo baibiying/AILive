@@ -49,9 +49,11 @@ function resolveParam(core: MouthCore, name: string): unknown {
 export function Live2DHost({
   mouthOpen,
   singing,
+  portrait = false,
 }: {
   mouthOpen: number
   singing: boolean
+  portrait?: boolean
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const modelRef = useRef<Live2DModel | null>(null)
@@ -85,10 +87,11 @@ export function Live2DHost({
         model.anchor.set(0.5, 0)
         model.scale.set(1)
         const fullH = Math.max(model.height, 1)
-        const padTop = 26
-        const padBottom = 10
+        const padTop = portrait ? 8 : 26
+        const padBottom = portrait ? 0 : 10
+        const crop = portrait ? 0.56 : HEAD_TO_THIGH
         const scaleByHeight =
-          (CANVAS_H - padTop - padBottom) / (fullH * HEAD_TO_THIGH)
+          (CANVAS_H - padTop - padBottom) / (fullH * crop)
         model.scale.set(scaleByHeight)
         model.x = CANVAS_W / 2
         model.y = padTop
@@ -113,7 +116,7 @@ export function Live2DHost({
       modelRef.current = null
       app.destroy(true, { children: true, texture: true, baseTexture: true })
     }
-  }, [])
+  }, [portrait])
 
   useEffect(() => {
     const model = modelRef.current

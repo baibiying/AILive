@@ -152,23 +152,27 @@ export function LiveScreen() {
         AI 分身直播：无人出镜。口型跟预生成演唱和你确认后的口播走。舞台页开着并允许声音时，由舞台出声，避免两头发声。
       </div>
 
-      <StagePreview
-        personaName={state.persona.name}
-        appearanceId={state.persona.appearanceId}
-        voiceId={state.persona.voiceId}
-        phase={state.live.phase}
-        catalogId={state.live.currentCatalogId}
-        songTitle={currentSongTitle()}
-        progressSec={state.live.progressSec}
-        progressLabel={`${realTrack ? '演唱' : '演示'} ${state.live.progressSec}s / ${progressMax}s`}
-        lastSpoken={
-          state.live.lastSpokenAt && Date.now() - state.live.lastSpokenAt < 8000
-            ? state.live.lastSpoken
-            : ''
-        }
-        lastSpokenAt={state.live.lastSpokenAt}
-        audioEnabled={!stageOwnsAudio}
-      />
+      <div className="stage-console-portrait">
+        <StagePreview
+          personaName={state.persona.name}
+          appearanceId={state.persona.appearanceId}
+          voiceId={state.persona.voiceId}
+          phase={state.live.phase}
+          catalogId={state.live.currentCatalogId}
+          songTitle={currentSongTitle()}
+          progressSec={state.live.progressSec}
+          progressLabel={`${realTrack ? '演唱' : '演示'} ${state.live.progressSec}s / ${progressMax}s`}
+          lastSpoken={
+            state.live.lastSpokenAt && Date.now() - state.live.lastSpokenAt < 8000
+              ? state.live.lastSpoken
+              : ''
+          }
+          lastSpokenAt={state.live.lastSpokenAt}
+          audioEnabled={!stageOwnsAudio}
+          showAudioButton={false}
+          variant="live"
+        />
+      </div>
 
       <div className="live-layout" style={{ marginTop: '0.85rem' }}>
         <section className="live-col">

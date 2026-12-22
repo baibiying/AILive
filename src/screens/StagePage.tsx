@@ -31,7 +31,7 @@ export function StagePage() {
     Date.now() - state.live.lastSpokenAt < 8000
 
   return (
-    <div className={`stage-page${clean || liveStarted ? ' stage-page-clean' : ''}`}>
+    <div className={`stage-page stage-page-live${clean || liveStarted ? ' stage-page-clean' : ''}`}>
       {!clean && !liveStarted && (
         <>
           <header className="stage-header">
@@ -78,6 +78,7 @@ export function StagePage() {
         lastSpokenAt={speakingFresh ? state.live.lastSpokenAt : null}
         audioEnabled={armed}
         showAudioButton={armed && !clean}
+        variant="live"
       />
     </div>
   )
