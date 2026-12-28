@@ -1,0 +1,247 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  CLIP_RATE,
+  EAT_HOLD_MS,
+  FOOD_CLIPS,
+  IDLE_CLIPS,
+  IDLE_REPEATS,
+  clipForFood,
+  loadState,
+  saveState,
+  type LiveState,
+} from './liveState'
+
+function applyRate(video: HTMLVideoElement) {
+  video.defaultPlaybackRate = CLIP_RATE
+  video.playbackRate = CLIP_RATE
+}
+
+function sameStage(a: LiveState, b: LiveState) {
+  return a.seq === b.seq && a.live === b.live && a.action === b.action && a.food === b.food && a.caption === b.caption && a.at === b.at
+}
+
+export function StagePage() {
+  const videoARef = useRef<HTMLVideoElement>(null)
+  const videoBRef = useRef<HTMLVideoElement>(null)
+  const activeIndexRef = useRef(0)
+  const [state, setState] = useState<LiveState>(() => loadState())
+  const clean = new URLSearchParams(window.location.search).has('clean')
+  const eatSrc = state.action === 'eat' ? clipForFood(state.food) : undefined
+
+  useEffect(() => {
+    const refresh = () => {
+      const next = loadState()
+      setState((prev) => (sameStage(prev, next) ? prev : next))
+    }
+    const timer = window.setInterval(refresh, 200)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+
+  useEffect(() => {
+    ;[...IDLE_CLIPS, ...Object.values(FOOD_CLIPS)].forEach((src) => {
+      void fetch(src)
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    const videos = [videoARef.current, videoBRef.current]
+    videos.forEach((video, index) => {
+      if (video) video.dataset.active = index === activeIndexRef.current ? '1' : '0'
+    })
+  })
+
+  useEffect(() => {
+    const videos = [videoARef.current, videoBRef.current]
+    if (!videos[0] || !videos[1]) return
+
+    let cancelled = false
+    let activeIndex = 0
+    let clipIndex = 0
+    let plays = 0
+    let advancing = false
+    let playToken = 0
+    const eatSrcNow = eatSrc
+    const cleanups: Array<() => void> = []
+
+    const active = () => videos[activeIndex]!
+    const standby = () => videos[1 - activeIndex]!
+
+    const show = (index: number) => {
+      activeIndex = index
+      activeIndexRef.current = index
+      videos.forEach((video, slot) => {
+        video!.dataset.active = slot === index ? '1' : '0'
+      })
+    }
+
+    const primed = (video: HTMLVideoElement, src: string) =>
+      video.dataset.clip === src && video.dataset.ready === '1' && video.readyState >= 2
+
+    const prime = (video: HTMLVideoElement, src: string, onReady?: () => void) => {
+      video.muted = true
+      video.loop = false
+      video.playsInline = true
+      video.pause()
+      applyRate(video)
+
+      const markReady = () => {
+        if (cancelled || video.dataset.clip !== src) return
+        const finish = () => {
+          if (cancelled || video.dataset.clip !== src) return
+          video.pause()
+          video.dataset.ready = '1'
+          onReady?.()
+        }
+        if (video.currentTime > 0.02) {
+          const onSeeked = () => {
+            video.removeEventListener('seeked', onSeeked)
+            finish()
+          }
+          video.addEventListener('seeked', onSeeked)
+          cleanups.push(() => video.removeEventListener('seeked', onSeeked))
+          video.currentTime = 0
+          return
+        }
+        finish()
+      }
+
+      if (video.dataset.clip === src && video.readyState >= 2) {
+        video.dataset.ready = '0'
+        markReady()
+        return
+      }
+
+      video.dataset.ready = '0'
+      if (video.dataset.clip !== src) {
+        video.src = src
+        video.dataset.clip = src
+      }
+      const onLoaded = () => markReady()
+      video.addEventListener('loadeddata', onLoaded, { once: true })
+      cleanups.push(() => video.removeEventListener('loadeddata', onLoaded))
+    }
+
+    const followingIdleSrc = () => {
+      if (plays + 1 < IDLE_REPEATS) return IDLE_CLIPS[clipIndex]
+      return IDLE_CLIPS[(clipIndex + 1) % IDLE_CLIPS.length]
+    }
+
+    const startActive = (src: string) => {
+      const video = active()
+      const token = ++playToken
+      prime(video, src, () => {
+        if (cancelled || token !== playToken || active() !== video) return
+        applyRate(video)
+        void video.play().then(() => applyRate(video)).catch(() => undefined)
+      })
+    }
+
+    const advance = () => {
+      if (cancelled || advancing) return
+      const current = active()
+      if (!current.duration) return
+      if (!current.ended && current.currentTime < current.duration - 0.04) return
+
+      const nextSrc = eatSrcNow ? eatSrcNow : plays + 1 < IDLE_REPEATS ? IDLE_CLIPS[clipIndex] : IDLE_CLIPS[(clipIndex + 1) % IDLE_CLIPS.length]
+      const next = standby()
+      if (!primed(next, nextSrc)) {
+        prime(next, nextSrc)
+        return
+      }
+
+      advancing = true
+      if (!eatSrcNow) {
+        plays += 1
+        if (plays >= IDLE_REPEATS) {
+          plays = 0
+          clipIndex = (clipIndex + 1) % IDLE_CLIPS.length
+        }
+      }
+
+      const prev = current
+      playToken += 1
+      applyRate(next)
+      show(1 - activeIndex)
+      void next.play().then(() => applyRate(next)).catch(() => undefined)
+      prev.pause()
+      prime(prev, eatSrcNow ?? followingIdleSrc())
+      advancing = false
+    }
+
+    const onEnded = (event: Event) => {
+      if (event.target === active()) advance()
+    }
+    videos.forEach((video) => {
+      video!.addEventListener('ended', onEnded)
+      cleanups.push(() => video!.removeEventListener('ended', onEnded))
+    })
+
+    const watch = window.setInterval(() => {
+      if (cancelled || advancing) return
+      const video = active()
+      applyRate(video)
+      if (video.ended || (video.duration > 0 && video.currentTime >= video.duration - 0.04)) {
+        advance()
+        return
+      }
+      if (video.paused && video.dataset.ready === '1' && video.currentTime > 0.05) {
+        void video.play().catch(() => undefined)
+      }
+    }, 30)
+
+    show(0)
+    if (eatSrcNow) {
+      startActive(eatSrcNow)
+      prime(standby(), eatSrcNow)
+    } else {
+      clipIndex = 0
+      plays = 0
+      startActive(IDLE_CLIPS[0])
+      prime(standby(), IDLE_CLIPS[0])
+    }
+
+    return () => {
+      cancelled = true
+      window.clearInterval(watch)
+      cleanups.forEach((fn) => fn())
+      videos.forEach((video) => video?.pause())
+    }
+  }, [eatSrc, state.seq])
+
+  useEffect(() => {
+    if (!eatSrc || state.at === 0) return
+    const remain = Math.max(0, EAT_HOLD_MS - (Date.now() - state.at))
+    const timer = window.setTimeout(() => {
+      const current = loadState()
+      if (current.action !== 'eat' || current.seq !== state.seq) return
+      const next = { ...current, action: 'idle' as const, food: '', caption: '' }
+      saveState(next)
+      setState(next)
+    }, remain)
+    return () => window.clearTimeout(timer)
+  }, [eatSrc, state.at, state.seq])
+
+  return (
+    <div className={`stage-shell${clean ? ' stage-clean' : ''}`}>
+      {!clean && (
+        <header className="stage-top">
+          <strong>猫火锅 · 观众舞台</strong>
+          <a href="/">打开控制台</a>
+        </header>
+      )}
+      <div className="phone">
+        <div className="scene">
+          <video ref={videoARef} className="stage-video" muted playsInline preload="auto" data-active="1" />
+          <video ref={videoBRef} className="stage-video" muted playsInline preload="auto" data-active="0" />
+          <div className="badge">虚拟形象</div>
+          {state.action !== 'idle' && state.caption ? <div className="caption">{state.caption}</div> : null}
+          {!state.live && <div className="standby">待开播</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
