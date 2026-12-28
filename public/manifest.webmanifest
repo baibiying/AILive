@@ -1,0 +1,10 @@
+{
+  "name": "猫火锅舞台",
+  "short_name": "猫火锅",
+  "start_url": "/?stage=1&clean=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

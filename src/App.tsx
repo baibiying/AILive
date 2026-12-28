@@ -119,7 +119,7 @@ export default function App() {
 
       <section className="panel">
         <h2>采集地址</h2>
-        <p>点「打开舞台」会打开名为「猫火锅舞台」的竖屏窗口，这个窗口没有地址栏。先点「点击开启声音」，再让直播伴侣添加窗口并搜索「猫火锅舞台」。画布用 1080×1920。不用时点「关闭舞台」。</p>
+        <p>手机开播时，用 Safari 打开舞台页，点分享并「添加到主屏幕」，再从主屏幕图标进入。先点「点击开启声音」，然后开始录屏直播。不要直接用 Safari 开播，否则画面里会留下网址栏。舞台地址是手机和这台电脑同一 Wi‑Fi 下的局域网地址，页面末尾带 `?stage=1&clean=1`。</p>
         <div className="actions">
           <button type="button" className="btn" onClick={() => void openStageWindow()}>
             打开舞台

@@ -23,6 +23,13 @@ function applySound(video: HTMLVideoElement, audible: boolean) {
   video.volume = 1
 }
 
+function prepareVideo(video: HTMLVideoElement) {
+  video.playsInline = true
+  video.setAttribute('playsinline', 'true')
+  video.setAttribute('webkit-playsinline', 'true')
+  video.preload = 'auto'
+}
+
 function sameStage(a: LiveState, b: LiveState) {
   return a.seq === b.seq && a.live === b.live && a.action === b.action && a.food === b.food && a.caption === b.caption && a.at === b.at
 }
@@ -35,6 +42,11 @@ export function StagePage() {
   const [state, setState] = useState<LiveState>(() => loadState())
   const [needSound, setNeedSound] = useState(true)
   const clean = new URLSearchParams(window.location.search).has('clean')
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
+
+  useEffect(() => {
+    document.title = '猫火锅舞台'
+  }, [])
   const eatSrc = state.action === 'eat' ? clipForFood(state.food) : undefined
 
   async function enableSound() {
@@ -96,6 +108,8 @@ export function StagePage() {
     let plays = 0
     let advancing = false
     let playToken = 0
+    let lastTime = -1
+    let stuckSince = 0
     const eatSrcNow = eatSrc
     const cleanups: Array<() => void> = []
 
@@ -111,37 +125,48 @@ export function StagePage() {
     }
 
     const primed = (video: HTMLVideoElement, src: string) =>
-      video.dataset.clip === src && video.dataset.ready === '1' && video.readyState >= 2
+      video.dataset.clip === src && video.dataset.ready === '1'
 
     const prime = (video: HTMLVideoElement, src: string, onReady?: () => void) => {
+      prepareVideo(video)
       applySound(video, false)
       video.loop = false
-      video.playsInline = true
-      video.pause()
       applyRate(video)
 
+      let marked = false
       const markReady = () => {
-        if (cancelled || video.dataset.clip !== src) return
+        if (cancelled || marked || video.dataset.clip !== src) return
+        marked = true
         const finish = () => {
           if (cancelled || video.dataset.clip !== src) return
-          video.pause()
+          if (!onReady) video.pause()
           video.dataset.ready = '1'
           onReady?.()
         }
         if (video.currentTime > 0.02) {
+          let settled = false
           const onSeeked = () => {
+            if (settled) return
+            settled = true
             video.removeEventListener('seeked', onSeeked)
             finish()
           }
           video.addEventListener('seeked', onSeeked)
           cleanups.push(() => video.removeEventListener('seeked', onSeeked))
-          video.currentTime = 0
+          try {
+            video.currentTime = 0
+          } catch {
+            onSeeked()
+            return
+          }
+          const timer = window.setTimeout(onSeeked, 280)
+          cleanups.push(() => window.clearTimeout(timer))
           return
         }
         finish()
       }
 
-      if (video.dataset.clip === src && video.readyState >= 2) {
+      if (video.dataset.clip === src && video.readyState >= 1) {
         video.dataset.ready = '0'
         markReady()
         return
@@ -149,12 +174,22 @@ export function StagePage() {
 
       video.dataset.ready = '0'
       if (video.dataset.clip !== src) {
+        video.pause()
         video.src = src
         video.dataset.clip = src
+        video.load()
       }
       const onLoaded = () => markReady()
+      video.addEventListener('loadedmetadata', onLoaded, { once: true })
       video.addEventListener('loadeddata', onLoaded, { once: true })
-      cleanups.push(() => video.removeEventListener('loadeddata', onLoaded))
+      video.addEventListener('canplay', onLoaded, { once: true })
+      cleanups.push(() => {
+        video.removeEventListener('loadedmetadata', onLoaded)
+        video.removeEventListener('loadeddata', onLoaded)
+        video.removeEventListener('canplay', onLoaded)
+      })
+      if (video.readyState >= 1) markReady()
+      else if (onReady) void video.play().catch(() => undefined)
     }
 
     const followingIdleSrc = () => {
@@ -190,6 +225,7 @@ export function StagePage() {
       const next = standby()
       if (!primed(next, nextSrc)) {
         prime(next, nextSrc)
+        void next.play().then(() => next.pause()).catch(() => undefined)
         return
       }
 
@@ -238,10 +274,26 @@ export function StagePage() {
         advance()
         return
       }
-      if (video.paused && video.dataset.ready === '1' && video.currentTime > 0.05) {
+      if (video.paused && video.dataset.clip) {
+        if (video.readyState >= 1) video.dataset.ready = '1'
         void video.play().catch(() => undefined)
       }
-    }, 30)
+      if (!video.paused && video.currentTime === lastTime && video.currentTime < 0.05) {
+        if (!stuckSince) stuckSince = Date.now()
+        else if (Date.now() - stuckSince > 700) {
+          try {
+            video.currentTime = Math.min(0.04, Math.max(0, (video.duration || 1) - 0.05))
+          } catch {
+            // iOS may ignore the seek until the decoder starts.
+          }
+          void video.play().catch(() => undefined)
+          stuckSince = Date.now()
+        }
+      } else {
+        stuckSince = 0
+        lastTime = video.currentTime
+      }
+    }, 120)
 
     show(0)
     if (eatSrcNow) {
@@ -286,7 +338,7 @@ export function StagePage() {
       )}
       <div className="phone">
         <div className="scene">
-          <video ref={videoARef} className="stage-video" muted playsInline preload="auto" data-active="1" />
+          <video ref={videoARef} className="stage-video" muted playsInline autoPlay preload="auto" data-active="1" />
           <video ref={videoBRef} className="stage-video" muted playsInline preload="auto" data-active="0" />
           <div className="badge">虚拟形象</div>
           {state.action !== 'idle' && state.caption ? <div className="caption">{state.caption}</div> : null}
@@ -295,6 +347,9 @@ export function StagePage() {
             <button type="button" className="sound-btn" onClick={() => void enableSound()}>
               点击开启声音
             </button>
+          ) : null}
+          {clean && !standalone ? (
+            <div className="home-hint">开播前用 Safari 分享，选「添加到主屏幕」，再从主屏幕图标打开。这样直播里不会出现网址栏。</div>
           ) : null}
         </div>
       </div>
