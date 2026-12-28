@@ -22,7 +22,7 @@ export const FOODS = ['生菜', '粉条', '大虾', '牛肉卷', '臭豆腐', '�
 
 export type FoodName = (typeof FOODS)[number]
 
-const CLIP_VERSION = 'kling-v3'
+const CLIP_VERSION = 'kling-v4'
 
 export const CLIP_RATE = 0.6
 export const IDLE_REPEATS = 3
@@ -68,6 +68,33 @@ export function loadState(): LiveState {
 
 export function saveState(state: LiveState) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  void fetch('/__ailive/state', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(state),
+  }).catch(() => undefined)
+}
+
+let lastRev = 0
+
+export async function pullState(): Promise<LiveState> {
+  try {
+    const res = await fetch('/__ailive/state', { cache: 'no-store' })
+    if (res.status === 404) {
+      const local = loadState()
+      saveState(local)
+      return local
+    }
+    if (!res.ok) return loadState()
+    const payload = (await res.json()) as { rev?: number; state?: LiveState }
+    if (!payload.state || (payload.rev ?? 0) < lastRev) return loadState()
+    lastRev = payload.rev ?? lastRev
+    const next = { ...defaultState(), ...payload.state, events: payload.state.events ?? [] }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    return next
+  } catch {
+    return loadState()
+  }
 }
 
 export function pushEvent(state: LiveState, text: string): LiveState {

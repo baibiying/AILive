@@ -7,6 +7,7 @@ import {
   IDLE_REPEATS,
   clipForFood,
   loadState,
+  pullState,
   saveState,
   type LiveState,
 } from './liveState'
@@ -14,6 +15,12 @@ import {
 function applyRate(video: HTMLVideoElement) {
   video.defaultPlaybackRate = CLIP_RATE
   video.playbackRate = CLIP_RATE
+  video.preservesPitch = true
+}
+
+function applySound(video: HTMLVideoElement, audible: boolean) {
+  video.muted = !audible
+  video.volume = 1
 }
 
 function sameStage(a: LiveState, b: LiveState) {
@@ -24,14 +31,39 @@ export function StagePage() {
   const videoARef = useRef<HTMLVideoElement>(null)
   const videoBRef = useRef<HTMLVideoElement>(null)
   const activeIndexRef = useRef(0)
+  const soundOnRef = useRef(false)
   const [state, setState] = useState<LiveState>(() => loadState())
+  const [needSound, setNeedSound] = useState(true)
   const clean = new URLSearchParams(window.location.search).has('clean')
   const eatSrc = state.action === 'eat' ? clipForFood(state.food) : undefined
 
+  async function enableSound() {
+    soundOnRef.current = true
+    const videos = [videoARef.current, videoBRef.current]
+    const active = videos[activeIndexRef.current]
+    videos.forEach((video, index) => {
+      if (!video) return
+      applySound(video, index === activeIndexRef.current)
+    })
+    if (active) {
+      applyRate(active)
+      try {
+        await active.play()
+      } catch {
+        soundOnRef.current = false
+        applySound(active, false)
+        setNeedSound(true)
+        return
+      }
+    }
+    setNeedSound(false)
+  }
+
   useEffect(() => {
     const refresh = () => {
-      const next = loadState()
-      setState((prev) => (sameStage(prev, next) ? prev : next))
+      void pullState().then((next) => {
+        setState((prev) => (sameStage(prev, next) ? prev : next))
+      })
     }
     const timer = window.setInterval(refresh, 200)
     window.addEventListener('storage', refresh)
@@ -82,7 +114,7 @@ export function StagePage() {
       video.dataset.clip === src && video.dataset.ready === '1' && video.readyState >= 2
 
     const prime = (video: HTMLVideoElement, src: string, onReady?: () => void) => {
-      video.muted = true
+      applySound(video, false)
       video.loop = false
       video.playsInline = true
       video.pause()
@@ -136,7 +168,15 @@ export function StagePage() {
       prime(video, src, () => {
         if (cancelled || token !== playToken || active() !== video) return
         applyRate(video)
-        void video.play().then(() => applyRate(video)).catch(() => undefined)
+        applySound(video, soundOnRef.current)
+        void video.play().then(() => {
+          applyRate(video)
+          applySound(video, soundOnRef.current)
+        }).catch(() => {
+          applySound(video, false)
+          void video.play().catch(() => undefined)
+          if (!cancelled) setNeedSound(true)
+        })
       })
     }
 
@@ -165,8 +205,17 @@ export function StagePage() {
       const prev = current
       playToken += 1
       applyRate(next)
+      applySound(prev, false)
+      applySound(next, soundOnRef.current)
       show(1 - activeIndex)
-      void next.play().then(() => applyRate(next)).catch(() => undefined)
+      void next.play().then(() => {
+        applyRate(next)
+        applySound(next, soundOnRef.current)
+      }).catch(() => {
+        applySound(next, false)
+        void next.play().catch(() => undefined)
+        if (!cancelled) setNeedSound(true)
+      })
       prev.pause()
       prime(prev, eatSrcNow ?? followingIdleSrc())
       advancing = false
@@ -184,6 +233,7 @@ export function StagePage() {
       if (cancelled || advancing) return
       const video = active()
       applyRate(video)
+      applySound(video, soundOnRef.current)
       if (video.ended || (video.duration > 0 && video.currentTime >= video.duration - 0.04)) {
         advance()
         return
@@ -216,11 +266,12 @@ export function StagePage() {
     if (!eatSrc || state.at === 0) return
     const remain = Math.max(0, EAT_HOLD_MS - (Date.now() - state.at))
     const timer = window.setTimeout(() => {
-      const current = loadState()
-      if (current.action !== 'eat' || current.seq !== state.seq) return
-      const next = { ...current, action: 'idle' as const, food: '', caption: '' }
-      saveState(next)
-      setState(next)
+      void pullState().then((current) => {
+        if (current.action !== 'eat' || current.seq !== state.seq) return
+        const next = { ...current, action: 'idle' as const, food: '', caption: '' }
+        saveState(next)
+        setState(next)
+      })
     }, remain)
     return () => window.clearTimeout(timer)
   }, [eatSrc, state.at, state.seq])
@@ -240,6 +291,11 @@ export function StagePage() {
           <div className="badge">虚拟形象</div>
           {state.action !== 'idle' && state.caption ? <div className="caption">{state.caption}</div> : null}
           {!state.live && <div className="standby">待开播</div>}
+          {needSound ? (
+            <button type="button" className="sound-btn" onClick={() => void enableSound()}>
+              点击开启声音
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

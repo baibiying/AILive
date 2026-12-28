@@ -4,6 +4,7 @@ import {
   FOODS,
   loadState,
   matchFood,
+  pullState,
   pushEvent,
   saveState,
   type CatAction,
@@ -29,14 +30,47 @@ export default function App() {
   const [comment, setComment] = useState('')
   const stageUrl = useMemo(() => `${window.location.origin}/?stage=1&clean=1`, [])
 
+  async function openStageWindow() {
+    try {
+      const res = await fetch('/__ailive/open-stage', { method: 'POST' })
+      if (res.ok) return
+    } catch {
+      // Fall through to a normal popup if the local launcher is unavailable.
+    }
+    const height = Math.min(800, Math.max(640, window.screen.availHeight - 72))
+    const width = Math.round((height * 9) / 16)
+    const left = Math.max(0, window.screenX + 48)
+    const top = Math.max(0, window.screenY + 24)
+    window.open(
+      stageUrl,
+      'cat-hotpot-stage',
+      `popup=yes,width=${width},height=${height},left=${left},top=${top}`,
+    )
+  }
+
+  async function closeStageWindow() {
+    try {
+      await fetch('/__ailive/close-stage', { method: 'POST' })
+    } catch {
+      // The stage window is already gone or the local launcher is unavailable.
+    }
+  }
+
   useEffect(() => {
     saveState(state)
   }, [state])
 
   useEffect(() => {
-    const refresh = () => setState(loadState())
+    const refresh = () => {
+      void pullState().then((next) => setState((prev) => (prev.seq === next.seq && prev.live === next.live && prev.action === next.action && prev.caption === next.caption && prev.at === next.at ? prev : next)))
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 200)
     window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('storage', refresh)
+    }
   }, [])
 
   useEffect(() => {
@@ -85,11 +119,15 @@ export default function App() {
 
       <section className="panel">
         <h2>采集地址</h2>
-        <p>直播伴侣采集这个页面，画布用 1080×1920。</p>
-        <code>{stageUrl}</code>
-        <a className="btn" href={stageUrl} target="_blank" rel="noreferrer">
-          打开舞台
-        </a>
+        <p>点「打开舞台」会打开名为「猫火锅舞台」的竖屏窗口，这个窗口没有地址栏。先点「点击开启声音」，再让直播伴侣添加窗口并搜索「猫火锅舞台」。画布用 1080×1920。不用时点「关闭舞台」。</p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => void openStageWindow()}>
+            打开舞台
+          </button>
+          <button type="button" className="btn danger" onClick={() => void closeStageWindow()}>
+            关闭舞台
+          </button>
+        </div>
       </section>
 
       <section className="panel">

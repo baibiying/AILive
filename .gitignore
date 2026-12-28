@@ -9,3 +9,5 @@ __pycache__/
 server/.macSpeak
 scripts/.molihua-syl
 scripts/.venv
+scripts/stage-window
+scripts/CatHotpotStage.app
