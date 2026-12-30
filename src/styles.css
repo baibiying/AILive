@@ -199,8 +199,60 @@ h1 { font-size: 32px; }
   background: rgba(20, 12, 8, 0.72);
 }
 
-.badge { top: 18px; right: 16px; font-size: 14px; }
-.standby { top: 18px; left: 16px; }
+.badge { top: calc(12px + env(safe-area-inset-top)); right: 12px; font-size: 13px; }
+.standby { top: calc(46px + env(safe-area-inset-top)); right: 12px; left: auto; }
+
+.gift-menu {
+  position: absolute;
+  z-index: 4;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 10px;
+  width: max-content;
+  max-width: 184px;
+  padding: 0;
+  background: none;
+  color: #fff8f1;
+  pointer-events: none;
+  text-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.95),
+    0 0 6px rgba(0, 0, 0, 0.8),
+    0 0 12px rgba(0, 0, 0, 0.55);
+}
+
+.gift-menu strong {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.gift-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gift-menu li {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.28;
+}
+
+.gift-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.75));
+}
+
+.gift-menu li span:last-child {
+  margin-left: 4px;
+  color: #ffd7a8;
+  white-space: nowrap;
+}
 .caption {
   left: 50%;
   bottom: 8%;

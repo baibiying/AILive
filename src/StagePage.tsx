@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { GiftIcon } from './GiftIcon'
 import {
   CLIP_RATE,
   EAT_HOLD_MS,
@@ -6,6 +7,7 @@ import {
   IDLE_CLIPS,
   IDLE_REPEATS,
   REACTION_HOLD_MS,
+  GIFT_MENU,
   THANKS_CLIP,
   WIPE_CLIP,
   clipForAction,
@@ -365,6 +367,18 @@ export function StagePage() {
           <video ref={videoARef} className="stage-video" muted playsInline autoPlay preload="auto" data-active="1" />
           <video ref={videoBRef} className="stage-video" muted playsInline preload="auto" data-active="0" />
           <div className="badge">虚拟形象</div>
+          <aside className="gift-menu" aria-label="礼物菜单">
+            <strong>礼物菜单</strong>
+            <ul>
+              {GIFT_MENU.map((item) => (
+                <li key={item.gift}>
+                  <GiftIcon name={item.gift} />
+                  <span>{item.gift}</span>
+                  <span>{item.effect}</span>
+                </li>
+              ))}
+            </ul>
+          </aside>
           {state.action !== 'idle' && state.caption ? <div className="caption">{state.caption}</div> : null}
           {!state.live && <div className="standby">待开播</div>}
           {needSound ? (

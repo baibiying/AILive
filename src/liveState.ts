@@ -42,6 +42,16 @@ export const FOOD_CLIPS: Record<FoodName, string> = {
   金针菇: `/cat/clips/eat-jinzhengu.mp4?v=${CLIP_VERSION}`,
 }
 
+export const GIFT_MENU = [
+  { gift: '888', effect: '擦擦嘴' },
+  { gift: '关注', effect: '谢谢你' },
+  { gift: '玫瑰花', effect: '吃生菜', food: '生菜' },
+  { gift: '你真美', effect: '吃豆腐', food: '豆腐' },
+  { gift: '香水', effect: '吃金针菇', food: '金针菇' },
+  { gift: '啤酒', effect: '吃大虾', food: '大虾' },
+  { gift: '加油鸭', effect: '吃牛肉卷', food: '牛肉卷' },
+] as const
+
 export const defaultState = (): LiveState => ({
   live: false,
   action: 'idle',
@@ -100,6 +110,8 @@ export function pushEvent(state: LiveState, text: string): LiveState {
 }
 
 export function matchFood(text: string): FoodName | undefined {
+  const gift = GIFT_MENU.find((item) => 'food' in item && text.includes(item.gift))
+  if (gift && 'food' in gift) return gift.food
   if (text.includes('臭豆腐')) return '豆腐'
   return FOODS.find((item) => text.includes(item))
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   EAT_HOLD_MS,
-  FOODS,
+  GIFT_MENU,
   REACTION_HOLD_MS,
   loadState,
   matchFood,
@@ -135,20 +135,22 @@ export default function App() {
         <h2>互动</h2>
         <p>观众发出对应内容后，你在这里点一下，舞台上的猫才会吃对应的菜。</p>
         <div className="actions">
-          <button type="button" className="btn" onClick={() => setState((prev) => trigger(prev, 'wipe', '发送888，擦擦嘴'))}>
-            888 · 擦擦嘴
-          </button>
-          <button type="button" className="btn" onClick={() => setState((prev) => trigger(prev, 'thanks', '谢谢关注'))}>
-            关注 · 谢谢你
-          </button>
-          {FOODS.map((food) => (
+          {GIFT_MENU.map((item) => (
             <button
-              key={food}
+              key={item.gift}
               type="button"
               className="btn"
-              onClick={() => setState((prev) => trigger(prev, 'eat', `来一份${food}`, food))}
+              onClick={() =>
+                setState((prev) =>
+                  'food' in item
+                    ? trigger(prev, 'eat', `${item.gift}，${item.effect}`, item.food)
+                    : item.gift === '888'
+                      ? trigger(prev, 'wipe', '发送888，擦擦嘴')
+                      : trigger(prev, 'thanks', '谢谢关注'),
+                )
+              }
             >
-              礼物 · {food}
+              {item.gift} · {item.effect}
             </button>
           ))}
         </div>
@@ -162,7 +164,7 @@ export default function App() {
           <input
             value={comment}
             onChange={(event) => setComment(event.target.value)}
-            placeholder="输入评论，例如 大虾、豆腐、888"
+            placeholder="输入评论或礼物，例如 玫瑰花、啤酒、888"
           />
           <button type="submit" className="btn primary">
             确认并表演
