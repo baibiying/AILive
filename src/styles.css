@@ -149,22 +149,6 @@ h1 { font-size: 32px; }
   height: 100dvh;
 }
 
-.home-hint {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  max-width: calc(100% - 32px);
-  border-radius: 14px;
-  padding: 10px 14px;
-  background: rgba(20, 12, 8, 0.82);
-  color: #fff8f1;
-  font-size: 14px;
-  line-height: 1.45;
-  text-align: center;
-}
-
 .stage-clean .stage-video {
   object-fit: cover;
 }

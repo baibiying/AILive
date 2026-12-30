@@ -47,7 +47,6 @@ export function StagePage() {
   const [state, setState] = useState<LiveState>(() => loadState())
   const [needSound, setNeedSound] = useState(true)
   const clean = new URLSearchParams(window.location.search).has('clean')
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
 
   useEffect(() => {
     document.title = '猫火锅舞台'
@@ -385,9 +384,6 @@ export function StagePage() {
             <button type="button" className="sound-btn" onClick={() => void enableSound()}>
               点击开启声音
             </button>
-          ) : null}
-          {clean && !standalone ? (
-            <div className="home-hint">开播前用 Safari 分享，选「添加到主屏幕」，再从主屏幕图标打开。这样直播里不会出现网址栏。</div>
           ) : null}
         </div>
       </div>
