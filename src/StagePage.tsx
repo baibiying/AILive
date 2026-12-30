@@ -5,7 +5,10 @@ import {
   FOOD_CLIPS,
   IDLE_CLIPS,
   IDLE_REPEATS,
-  clipForFood,
+  REACTION_HOLD_MS,
+  THANKS_CLIP,
+  WIPE_CLIP,
+  clipForAction,
   loadState,
   pullState,
   saveState,
@@ -47,7 +50,8 @@ export function StagePage() {
   useEffect(() => {
     document.title = '猫火锅舞台'
   }, [])
-  const eatSrc = state.action === 'eat' ? clipForFood(state.food) : undefined
+  const actionSrc = clipForAction(state.action, state.food)
+  const loopAction = state.action === 'eat'
 
   async function enableSound() {
     soundOnRef.current = true
@@ -86,7 +90,7 @@ export function StagePage() {
   }, [])
 
   useEffect(() => {
-    ;[...IDLE_CLIPS, ...Object.values(FOOD_CLIPS)].forEach((src) => {
+    ;[...IDLE_CLIPS, ...Object.values(FOOD_CLIPS), WIPE_CLIP, THANKS_CLIP].forEach((src) => {
       void fetch(src)
     })
   }, [])
@@ -110,7 +114,8 @@ export function StagePage() {
     let playToken = 0
     let lastTime = -1
     let stuckSince = 0
-    const eatSrcNow = eatSrc
+    const actionSrcNow = actionSrc
+    const loopActionNow = loopAction
     const cleanups: Array<() => void> = []
 
     const active = () => videos[activeIndex]!
@@ -221,7 +226,25 @@ export function StagePage() {
       if (!current.duration) return
       if (!current.ended && current.currentTime < current.duration - 0.04) return
 
-      const nextSrc = eatSrcNow ? eatSrcNow : plays + 1 < IDLE_REPEATS ? IDLE_CLIPS[clipIndex] : IDLE_CLIPS[(clipIndex + 1) % IDLE_CLIPS.length]
+      if (actionSrcNow && !loopActionNow) {
+        advancing = true
+        void pullState()
+          .then((latest) => {
+            if (cancelled || latest.seq !== state.seq || latest.action === 'idle') {
+              advancing = false
+              return
+            }
+            const next = { ...latest, action: 'idle' as const, food: '', caption: '' }
+            saveState(next)
+            setState(next)
+          })
+          .catch(() => {
+            advancing = false
+          })
+        return
+      }
+
+      const nextSrc = actionSrcNow ? actionSrcNow : plays + 1 < IDLE_REPEATS ? IDLE_CLIPS[clipIndex] : IDLE_CLIPS[(clipIndex + 1) % IDLE_CLIPS.length]
       const next = standby()
       if (!primed(next, nextSrc)) {
         prime(next, nextSrc)
@@ -230,7 +253,7 @@ export function StagePage() {
       }
 
       advancing = true
-      if (!eatSrcNow) {
+      if (!actionSrcNow) {
         plays += 1
         if (plays >= IDLE_REPEATS) {
           plays = 0
@@ -253,7 +276,7 @@ export function StagePage() {
         if (!cancelled) setNeedSound(true)
       })
       prev.pause()
-      prime(prev, eatSrcNow ?? followingIdleSrc())
+      prime(prev, actionSrcNow ?? followingIdleSrc())
       advancing = false
     }
 
@@ -296,9 +319,9 @@ export function StagePage() {
     }, 120)
 
     show(0)
-    if (eatSrcNow) {
-      startActive(eatSrcNow)
-      prime(standby(), eatSrcNow)
+    if (actionSrcNow) {
+      startActive(actionSrcNow)
+      prime(standby(), loopActionNow ? actionSrcNow : IDLE_CLIPS[0])
     } else {
       clipIndex = 0
       plays = 0
@@ -312,21 +335,22 @@ export function StagePage() {
       cleanups.forEach((fn) => fn())
       videos.forEach((video) => video?.pause())
     }
-  }, [eatSrc, state.seq])
+  }, [actionSrc, loopAction, state.seq])
 
   useEffect(() => {
-    if (!eatSrc || state.at === 0) return
-    const remain = Math.max(0, EAT_HOLD_MS - (Date.now() - state.at))
+    if (!actionSrc || state.at === 0) return
+    const holdMs = loopAction ? EAT_HOLD_MS : REACTION_HOLD_MS
+    const remain = Math.max(0, holdMs - (Date.now() - state.at))
     const timer = window.setTimeout(() => {
       void pullState().then((current) => {
-        if (current.action !== 'eat' || current.seq !== state.seq) return
+        if (current.seq !== state.seq || current.action === 'idle') return
         const next = { ...current, action: 'idle' as const, food: '', caption: '' }
         saveState(next)
         setState(next)
       })
     }, remain)
     return () => window.clearTimeout(timer)
-  }, [eatSrc, state.at, state.seq])
+  }, [actionSrc, loopAction, state.at, state.seq])
 
   return (
     <div className={`stage-shell${clean ? ' stage-clean' : ''}`}>

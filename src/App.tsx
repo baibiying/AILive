@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   EAT_HOLD_MS,
   FOODS,
+  REACTION_HOLD_MS,
   loadState,
   matchFood,
   pullState,
@@ -75,7 +76,7 @@ export default function App() {
 
   useEffect(() => {
     if (state.action === 'idle' || state.at === 0) return
-    const holdMs = state.action === 'eat' ? EAT_HOLD_MS + 8000 : 4000
+    const holdMs = state.action === 'eat' ? EAT_HOLD_MS + 8000 : REACTION_HOLD_MS
     const timer = window.setTimeout(() => {
       setState((prev) => (prev.seq === state.seq ? { ...prev, action: 'idle', caption: '', food: '' } : prev))
     }, holdMs)
@@ -102,7 +103,7 @@ export default function App() {
       <header className="console-head">
         <div>
           <h1>猫火锅</h1>
-          <p>没礼物时，猫会放慢速度，先多次看镜头，再多次双手合十，然后多次流泪。确认互动礼物后，对应吃饭片段也会放慢并循环大约 45 秒，然后再回到等待画面。</p>
+          <p>没礼物时，猫会放慢速度循环等待画面。确认互动后，舞台会播放对应片段：吃饭大约循环 45 秒，发送 888 会擦擦嘴，关注会谢谢你，然后再回到等待画面。</p>
         </div>
         <button
           type="button"
@@ -161,7 +162,7 @@ export default function App() {
           <input
             value={comment}
             onChange={(event) => setComment(event.target.value)}
-            placeholder="输入评论，例如 大虾、榴莲、鱼"
+            placeholder="输入评论，例如 大虾、豆腐、888"
           />
           <button type="submit" className="btn primary">
             确认并表演
